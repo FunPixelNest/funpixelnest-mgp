@@ -16,7 +16,7 @@ fun MainViewController() = ComposeUIViewController {
     App(repository = repository)
 }
 
-/** Called from Swift .onOpenURL: hands Google / Apple / Facebook sign-in back to Supabase. */
+/** Called from Swift .onOpenURL: hands Google / Apple sign-in back to Supabase. */
 fun handleOpenUrl(url: NSURL) {
     if (url.scheme != "funpixelnest") return
     (repository as? SupabasePlatformRepository)?.client?.handleDeeplinks(url)

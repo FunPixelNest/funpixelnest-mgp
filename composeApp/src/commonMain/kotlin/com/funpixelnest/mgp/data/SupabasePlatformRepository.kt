@@ -40,7 +40,6 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.exception.AuthErrorCode
 import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.auth.providers.Apple
-import io.github.jan.supabase.auth.providers.Facebook
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.OTP
@@ -104,7 +103,7 @@ class SupabasePlatformRepository(
     /** Exposed so platforms can hand sign-in redirects (deep links) back to Supabase. */
     val client: SupabaseClient = createSupabaseClient(supabaseUrl, supabaseAnonKey) {
         install(Auth) {
-            // Google / Apple / Facebook come back to the app through funpixelnest://login
+            // Google / Apple come back to the app through funpixelnest://login
             scheme = "funpixelnest"
             host = "login"
             if (inMemorySession) {
@@ -165,7 +164,6 @@ class SupabasePlatformRepository(
             return when ((user.appMetadata?.get("provider") as? JsonPrimitive)?.contentOrNull) {
                 "google" -> LoginMethod.GOOGLE
                 "apple" -> LoginMethod.APPLE
-                "facebook" -> LoginMethod.FACEBOOK
                 "phone" -> LoginMethod.PHONE
                 "email" -> LoginMethod.USERNAME
                 else -> null
@@ -187,7 +185,7 @@ class SupabasePlatformRepository(
         }
     }
 
-    /** Google/Apple/Facebook finish outside the app; when their session arrives, load the player. */
+    /** Google/Apple finish outside the app; when their session arrives, load the player. */
     private fun watchSession() {
         if (sessionWatch != null) return
         sessionWatch = scope.launch {
@@ -257,7 +255,6 @@ class SupabasePlatformRepository(
         when (method) {
             LoginMethod.GOOGLE -> client.auth.signInWith(Google)
             LoginMethod.APPLE -> client.auth.signInWith(Apple)
-            LoginMethod.FACEBOOK -> client.auth.signInWith(Facebook)
             else -> error("Unsupported sign-in method")
         }
         // The session arrives later through the redirect; watchSession() finishes the sign-in.

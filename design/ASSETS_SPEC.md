@@ -42,5 +42,5 @@ Output: `composeApp/src/commonMain/composeResources/drawable/<name>.webp`, trans
 | ch_target | 10 | red target with dart (Complete 5 Challenges) |
 | ic_stopwatch | 1 | blue stopwatch left of 04:37 |
 | ic_how_to_play | 1 | blue book with question mark |
-| logo_google, logo_apple, logo_facebook | 15 | sign-in brand logos (exactly as drawn) |
+| logo_google, logo_apple | 15 | sign-in brand logos (exactly as drawn) |
 | art_cards_banner | 3 | gold trophy + coins group on the right of the "COMPETE, WIN" banner — ONLY if it can be cut without the word BINGO; otherwise skip |

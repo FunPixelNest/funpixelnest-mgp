@@ -160,7 +160,7 @@ fun SplashScreen(message: String?, onRetry: (() -> Unit)?, progress: Float = 0f,
 }
 
 /**
- * Sign in: Google, Facebook, and "Play as guest" at the bottom.
+ * Sign in: Google, Apple, and "Play as guest" at the bottom.
  * An option that isn't set up yet in Supabase explains that when tapped.
  */
 @Composable
@@ -211,8 +211,8 @@ fun LoginScreen(repository: PlatformRepository) {
                     if (available(LoginMethod.GOOGLE)) submit { repository.signInWithProvider(LoginMethod.GOOGLE) } else notSetUp(LoginMethod.GOOGLE)
                 }
                 Spacer(Modifier.height(12.dp))
-                SocialButton("Continue with Facebook", Art.facebook) {
-                    if (available(LoginMethod.FACEBOOK)) submit { repository.signInWithProvider(LoginMethod.FACEBOOK) } else notSetUp(LoginMethod.FACEBOOK)
+                SocialButton("Continue with Apple", Art.apple) {
+                    if (available(LoginMethod.APPLE)) submit { repository.signInWithProvider(LoginMethod.APPLE) } else notSetUp(LoginMethod.APPLE)
                 }
 
                 if (error != null) {
@@ -241,7 +241,7 @@ fun LoginScreen(repository: PlatformRepository) {
                 modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
             )
             Text(
-                "Guest progress stays on this device. Sign in with Google or Facebook to keep it safe.",
+                "Guest progress stays on this device. Sign in with Google or Apple to keep it safe.",
                 color = MgpColors.TextMuted,
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,

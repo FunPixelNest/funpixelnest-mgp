@@ -74,7 +74,6 @@ import com.funpixelnest.mgp.resources.league_platinum
 import com.funpixelnest.mgp.resources.league_silver
 import com.funpixelnest.mgp.resources.league_silver_big
 import com.funpixelnest.mgp.resources.logo_apple
-import com.funpixelnest.mgp.resources.logo_facebook
 import com.funpixelnest.mgp.resources.logo_funpixelnest
 import com.funpixelnest.mgp.resources.logo_google
 import com.funpixelnest.mgp.resources.medal_1
@@ -113,7 +112,6 @@ object Art {
     val freeChest get() = Res.drawable.earn_free_chest
     val google get() = Res.drawable.logo_google
     val apple get() = Res.drawable.logo_apple
-    val facebook get() = Res.drawable.logo_facebook
     val earnVideo get() = Res.drawable.earn_video
     val earnInvite get() = Res.drawable.earn_invite
     val earnRate get() = Res.drawable.earn_rate

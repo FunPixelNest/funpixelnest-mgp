@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /** One repository for the activity, so Google/Apple/Facebook sign-in redirects reach it. */
+    /** One repository for the activity, so Google/Apple sign-in redirects reach it. */
     private val repository: PlatformRepository by lazy { createPlatformRepository() }
 
     /** AdMob (banner, interstitial, rewarded) with Liftoff, Unity Ads and Mintegral mediation. */
@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
         handleSignInRedirect(intent)
     }
 
-    /** funpixelnest://login#… — the browser hands the Google/Apple/Facebook session back to the app. */
+    /** funpixelnest://login#… — the browser hands the Google/Apple session back to the app. */
     private fun handleSignInRedirect(intent: Intent?) {
         if (intent?.data?.scheme != "funpixelnest") return
         (repository as? SupabasePlatformRepository)?.client?.handleDeeplinks(intent)

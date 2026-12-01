@@ -172,7 +172,6 @@ data class InboxMessage(val id: String, val title: String, val body: String, val
 enum class LoginMethod(val id: String, val label: String) {
     GOOGLE("google", "Google"),
     APPLE("apple", "Apple"),
-    FACEBOOK("facebook", "Facebook"),
     PHONE("phone", "Mobile number"),
     USERNAME("username", "Username"),
     GUEST("guest", "Guest"),

@@ -56,7 +56,7 @@ interface PlatformRepository {
     suspend fun signUp(username: String, password: String): String?
     suspend fun signIn(username: String, password: String): String?
 
-    /** Google / Apple / Facebook. Opens the provider's page; the app returns signed in. */
+    /** Google / Apple. Opens the provider's page; the app returns signed in. */
     suspend fun signInWithProvider(method: LoginMethod): String?
 
     /** Mobile number: send a one-time code by SMS, then verify it. Phone in international format (+91…). */

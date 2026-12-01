@@ -109,7 +109,10 @@ fun playerCode(playerId: String): String = "FPX" + playerId.filter { it.isLetter
 const val APP_VERSION = "1.0.0"
 const val SUPPORT_EMAIL = "support@funpixelnest.com"
 const val STORE_URL = "https://play.google.com/store/apps/details?id=com.funpixelnest.mgp"
-const val WEBSITE_URL = "https://funpixelnest.com"
+const val WEBSITE_URL = "https://www.funpixelnest.com"
+const val PRIVACY_URL = "https://www.funpixelnest.com/arcadeclash/privacy-policy.html"
+const val TERMS_URL = "https://www.funpixelnest.com/arcadeclash/terms.html"
+const val DELETE_ACCOUNT_URL = "https://www.funpixelnest.com/arcadeclash/delete-account.html"
 
 /** Title bar for pushed account screens: back tile, centered title, optional action. */
 @Composable

@@ -143,6 +143,8 @@ import com.funpixelnest.mgp.ui.screens.SplashScreen
 import com.funpixelnest.mgp.ui.screens.StoreScreen
 import com.funpixelnest.mgp.ui.screens.SupportScreen
 import com.funpixelnest.mgp.ui.screens.WEBSITE_URL
+import com.funpixelnest.mgp.ui.screens.PRIVACY_URL
+import com.funpixelnest.mgp.ui.screens.TERMS_URL
 import com.funpixelnest.mgp.ui.screens.playerCode
 import com.funpixelnest.mgp.ui.theme.MgpColors
 import com.funpixelnest.mgp.ui.theme.MgpTheme
@@ -827,8 +829,8 @@ private fun MainApp(
                     MenuItem.Refer -> navigator.push(Screen.ReferEarn)
                     MenuItem.Rate -> openUrl(STORE_URL)
                     MenuItem.Follow -> openUrl(WEBSITE_URL)
-                    MenuItem.Terms -> navigator.push(Screen.Legal(privacy = false))
-                    MenuItem.Privacy -> navigator.push(Screen.Legal(privacy = true))
+                    MenuItem.Terms -> openUrl(TERMS_URL)
+                    MenuItem.Privacy -> openUrl(PRIVACY_URL)
                     MenuItem.Logout -> navigator.show(Popup.ConfirmLogout)
                 }
             },

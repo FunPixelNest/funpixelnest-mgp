@@ -749,6 +749,7 @@ private fun MainApp(
                             settings,
                             onBack = { navigator.back() },
                             onLogout = { navigator.show(Popup.ConfirmLogout) },
+                            onDeleteAccount = { navigator.show(Popup.ConfirmDeleteAccount) },
                             removeAds = removeAdsState,
                             removeAdsActions = economy,
                         )
@@ -867,6 +868,7 @@ private fun MainApp(
                 spin = { repository.spinWheel() },
                 rename = { name -> repository.setDisplayName(name) },
                 logout = { scope.launch { repository.signOut() } },
+                deleteAccount = { repository.deleteAccount() },
                 openStore = { navigator.selectTab(Tab.Store) },
                 doubleEnabled = ads.doubleEnabled,
                 doubleReward = { source, rewards, onDone ->

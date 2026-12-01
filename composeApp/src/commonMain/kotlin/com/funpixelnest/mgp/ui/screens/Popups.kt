@@ -119,6 +119,8 @@ class PopupActions(
     val spin: suspend () -> Result<SpinResult>,
     val rename: suspend (String) -> String?,
     val logout: () -> Unit,
+    /** Deletes the account for good; returns an error message or null (then the app shows sign-in). */
+    val deleteAccount: suspend () -> String? = { null },
     val openStore: () -> Unit,
     /** "Watch video for 2x" can be offered (rewarded ads on). */
     val doubleEnabled: Boolean = false,
@@ -246,6 +248,7 @@ private fun PopupContent(popup: Popup, repository: PlatformRepository, actions: 
                 Spacer(Modifier.height(10.dp))
                 GlossyButton("Cancel", close, modifier = Modifier.fillMaxWidth())
             }
+            Popup.ConfirmDeleteAccount -> DeleteAccountPopup(actions.deleteAccount, onClose = close)
             Popup.LeagueRewards -> PopupCard(onClose = close) {
                 DisplayText("LEAGUE REWARDS", size = 26.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Text("Paid once, the first time you reach each league.", color = MgpColors.TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
@@ -728,5 +731,47 @@ private fun LuckySpinPopup(repository: PlatformRepository, actions: PopupActions
             )
         }
         if (error != null) Text(error!!, color = MgpColors.Error, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+    }
+}
+
+/** "Delete account?": explains what is lost, then deletes for good (Google Play requirement). */
+@Composable
+private fun DeleteAccountPopup(deleteAccount: suspend () -> String?, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    PopupCard(onClose = { if (!busy) onClose() }) {
+        DisplayText("DELETE ACCOUNT?", size = 26.sp, textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "This permanently deletes your account, coins, gems, level and history. It can't be undone. " +
+                "Matches you haven't played yet will count as a score of 0.",
+            color = MgpColors.Navy,
+            fontSize = 16.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (error != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(error!!, color = MgpColors.Error, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+        Spacer(Modifier.height(18.dp))
+        GlossyButton(
+            if (busy) "Deleting…" else "Delete forever",
+            {
+                busy = true
+                error = null
+                scope.launch {
+                    val e = deleteAccount()
+                    busy = false
+                    if (e == null) onClose() else error = e
+                }
+            },
+            color = ButtonColor.Red,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(10.dp))
+        GlossyButton("Cancel", { if (!busy) onClose() }, enabled = !busy, modifier = Modifier.fillMaxWidth())
     }
 }

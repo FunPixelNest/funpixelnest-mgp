@@ -65,6 +65,12 @@ interface PlatformRepository {
 
     suspend fun signOut()
 
+    /**
+     * Permanently deletes the signed-in account and its data (Google Play requirement), then signs out.
+     * Unfinished tournament entries are forfeited so other players' pools still finish. Returns an error message or null.
+     */
+    suspend fun deleteAccount(): String?
+
     // ---------------------------------------------------------------- player
 
     /** The signed-in player. Only valid once [status] is Ready. */

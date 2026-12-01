@@ -30,8 +30,14 @@ alter default privileges in schema public grant all on functions to anon, authen
 create schema if not exists auth;
 create table if not exists auth.users (
   id uuid primary key,
-  email text
+  email text,
+  phone text,
+  raw_user_meta_data jsonb,
+  banned_until timestamptz
 );
+-- Sign-in links (Google/Apple) and sessions, as far as delete_my_account() uses them.
+create table if not exists auth.identities (id uuid primary key default gen_random_uuid(), user_id uuid not null, provider text);
+create table if not exists auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null);
 create or replace function auth.uid()
 returns uuid
 language sql

@@ -282,6 +282,18 @@ class SupabasePlatformRepository(
         _status.value = BackendStatus.SignedOut
     }
 
+    override suspend fun deleteAccount(): String? {
+        try {
+            rpcRaw("delete_my_account")
+        } catch (e: Exception) {
+            return friendlyMessage(e)
+        }
+        // The server already ended every session; this only clears the one saved on this device.
+        runCatching { client.auth.clearSession() }
+        signOut()
+        return null
+    }
+
     /** Keeps "My matches" and the balance fresh while pools are still running. */
     private fun startBackgroundSync() {
         syncJob?.cancel()

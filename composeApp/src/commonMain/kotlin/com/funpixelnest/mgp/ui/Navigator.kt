@@ -58,6 +58,7 @@ sealed interface Popup {
     data class HowToPlay(val gameId: String) : Popup
     data object Rename : Popup
     data object ConfirmLogout : Popup
+    data object ConfirmDeleteAccount : Popup
     data object LeagueRewards : Popup
     data object NeedCoins : Popup
     /** The player went from [fromLevel] to [toLevel]; the reward of each new level is already in the wallet. */

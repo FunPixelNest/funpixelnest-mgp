@@ -123,6 +123,13 @@ class FakePlatformRepository(
         _status.value = BackendStatus.SignedOut
     }
 
+    override suspend fun deleteAccount(): String? {
+        delay(600)
+        _player = Player(id = "me", displayName = "You")
+        signOut()
+        return null
+    }
+
     // ---------------------------------------------------------------- player
 
     private var _player = Player(id = "me", displayName = "You")

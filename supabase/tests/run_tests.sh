@@ -24,5 +24,8 @@ echo "== scenario test"
 echo "== progression test"
 "${PSQL[@]}" -f "$HERE/03_progression_test.sql" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  /  /'
 
+echo "== delete account test"
+"${PSQL[@]}" -f "$HERE/04_delete_account_test.sql" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  /  /'
+
 echo "== concurrency test"
 bash "$HERE/02_concurrency.sh" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  /  /'

@@ -482,6 +482,7 @@ fun SettingsScreen(
     settings: AppSettings,
     onBack: () -> Unit,
     onLogout: () -> Unit,
+    onDeleteAccount: () -> Unit = {},
     removeAds: RemoveAdsState? = null,
     removeAdsActions: EconomyActions? = null,
 ) {
@@ -520,6 +521,14 @@ fun SettingsScreen(
                 Text("Player ID: ${playerCode(repository.player.id)}", color = MgpColors.TextMuted, fontSize = 14.sp)
                 Spacer(Modifier.height(12.dp))
                 GlossyButton("Log out", onLogout, color = ButtonColor.Red, height = 50.dp, modifier = Modifier.fillMaxWidth())
+                Text(
+                    "Delete account",
+                    color = MgpColors.Error,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 14.dp).clickable(onClick = onDeleteAccount).padding(6.dp),
+                )
             }
             Text("App Version $APP_VERSION", color = MgpColors.TextMuted, fontSize = 13.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }

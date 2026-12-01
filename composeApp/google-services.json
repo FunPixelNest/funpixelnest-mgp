@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1024460828375",
+    "project_id": "arcade-clash",
+    "storage_bucket": "arcade-clash.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1024460828375:android:7256ff48d80ada7c4d0a92",
+        "android_client_info": {
+          "package_name": "com.funpixelnest.mgp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCHq7BrAkQvmixOmEdGvbWFPgoq0IDa69I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

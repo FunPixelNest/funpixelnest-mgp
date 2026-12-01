@@ -1,18 +1,19 @@
 package com.funpixelnest.mgp.ads
 
 import androidx.compose.runtime.Composable
+import com.funpixelnest.mgp.config.BackendConfig
 import androidx.compose.ui.Modifier
 
 /**
- * Ad unit ids. These are Google's public TEST units (they always serve test ads and never pay).
- * Before release, replace them with the app's real AdMob ids (and the app id in AndroidManifest.xml).
+ * Ad unit ids, from config/backend.properties: the app's real AdMob units in the store build (ADMOB_LIVE=true),
+ * Google's public TEST units in every other build (they always serve test ads and never pay).
  * Liftoff, Unity Ads and Mintegral serve through these same units once they are added to the units'
  * mediation groups in the AdMob dashboard; nothing changes in code.
  */
 object AdUnits {
-    const val BANNER = "ca-app-pub-3940256099942544/9214589741"        // adaptive banner (test)
-    const val INTERSTITIAL = "ca-app-pub-3940256099942544/1033173712"  // interstitial (test)
-    const val REWARDED = "ca-app-pub-3940256099942544/5224354917"      // rewarded (test)
+    const val BANNER = BackendConfig.ADMOB_BANNER             // gameplay banner
+    const val INTERSTITIAL = BackendConfig.ADMOB_INTERSTITIAL // after the leaderboard
+    const val REWARDED = BackendConfig.ADMOB_REWARDED         // "Watch video" / 2X
 
     /** Google Play product id of the one-time "Remove Ads" purchase (create it in Play Console). */
     const val REMOVE_ADS_PRODUCT = "remove_ads"

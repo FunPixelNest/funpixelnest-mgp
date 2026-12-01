@@ -14,6 +14,11 @@ plugins {
     alias(libs.plugins.firebaseCrashlytics)
 }
 
+// Firebase app config: composeApp/google-services.json (public app values for project "arcade-clash").
+// With the file, Google's plugin sets up Firebase and Crashlytics can upload R8 mapping files.
+val hasGoogleServicesJson = file("google-services.json").exists()
+if (hasGoogleServicesJson) apply(plugin = "com.google.gms.google-services")
+
 // ---------- Backend configuration ----------
 // Public values (Supabase URL + anon key) live in config/backend.properties.
 // Empty SUPABASE_URL = the app runs on the built-in demo backend.
@@ -37,6 +42,10 @@ fun configValue(key: String, default: String = ""): String {
 
 val firebaseConfigured = listOf("FIREBASE_PROJECT_ID", "FIREBASE_API_KEY", "FIREBASE_ANDROID_APP_ID").all { configValue(it).isNotBlank() }
 
+// AdMob: real ids only for the store build (ADMOB_LIVE=true); otherwise Google's public test ids.
+val admobLive = configValue("ADMOB_LIVE") == "true"
+fun admob(key: String, test: String) = if (admobLive) configValue(key, test) else test
+
 val backendConfigValues = linkedMapOf(
     "SUPABASE_URL" to configValue("SUPABASE_URL"),
     "SUPABASE_ANON_KEY" to configValue("SUPABASE_ANON_KEY"),
@@ -48,6 +57,9 @@ val backendConfigValues = linkedMapOf(
     "FIREBASE_API_KEY" to configValue("FIREBASE_API_KEY"),
     "FIREBASE_ANDROID_APP_ID" to configValue("FIREBASE_ANDROID_APP_ID"),
     "FIREBASE_SENDER_ID" to configValue("FIREBASE_SENDER_ID"),
+    "ADMOB_BANNER" to admob("ADMOB_BANNER", "ca-app-pub-3940256099942544/9214589741"),
+    "ADMOB_INTERSTITIAL" to admob("ADMOB_INTERSTITIAL", "ca-app-pub-3940256099942544/1033173712"),
+    "ADMOB_REWARDED" to admob("ADMOB_REWARDED", "ca-app-pub-3940256099942544/5224354917"),
 )
 
 // ---------- Native games (Unity as a Library) ----------
@@ -207,9 +219,10 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+        manifestPlaceholders["admobAppId"] = admob("ADMOB_APP_ID", "ca-app-pub-3940256099942544~3347511713")
         // Standard Firebase resources (only when Firebase is configured): Crashlytics uploads R8 mapping files for
         // this app id, and Firebase starts with the app.
-        if (firebaseConfigured) {
+        if (firebaseConfigured && !hasGoogleServicesJson) {
             resValue("string", "google_app_id", configValue("FIREBASE_ANDROID_APP_ID"))
             resValue("string", "google_api_key", configValue("FIREBASE_API_KEY"))
             resValue("string", "project_id", configValue("FIREBASE_PROJECT_ID"))

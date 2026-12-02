@@ -1,7 +1,10 @@
 package com.funpixelnest.mgp.billing
 
-/** A Google Play purchase of a coin pack that the server still has to credit (and the device to consume). */
-data class CoinPurchase(val productId: String, val purchaseToken: String)
+/**
+ * A Google Play purchase of a coin pack that the server still has to credit (and the device to consume).
+ * [originalJson] and [signature] are Google Play's signed purchase data; the server checks the signature.
+ */
+data class CoinPurchase(val productId: String, val purchaseToken: String, val originalJson: String = "", val signature: String = "")
 
 /**
  * Coin packs sold through the platform store (Google Play on Android). Product ids are the store pack ids

@@ -1,5 +1,6 @@
 package com.funpixelnest.mgp.data
 
+import com.funpixelnest.mgp.billing.CoinPurchase
 import kotlinx.coroutines.flow.update
 import com.funpixelnest.mgp.config.BackendConfig
 import com.funpixelnest.mgp.domain.Challenge
@@ -493,12 +494,14 @@ class SupabasePlatformRepository(
         PurchaseResult.Error(friendlyMessage(e))
     }
 
-    override suspend fun verifyPlayPurchase(productId: String, purchaseToken: String): PlayPurchaseResult = try {
+    override suspend fun verifyPlayPurchase(purchase: CoinPurchase): PlayPurchaseResult = try {
         val response = client.functions.invoke(
             function = "verify-purchase",
             body = buildJsonObject {
-                put("product_id", productId)
-                put("purchase_token", purchaseToken)
+                put("product_id", purchase.productId)
+                put("purchase_token", purchase.purchaseToken)
+                put("original_json", purchase.originalJson)
+                put("signature", purchase.signature)
             },
         )
         if (response.status.value == 202) {

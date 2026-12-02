@@ -123,7 +123,7 @@ class CoinPackBilling(private val activity: Activity, private val packIds: List<
                 activity.runOnUiThread {
                     when {
                         done.isNotEmpty() -> done.forEach { pu ->
-                            val purchase = CoinPurchase(pu.products.first { it in packIds }, pu.purchaseToken)
+                            val purchase = CoinPurchase(pu.products.first { it in packIds }, pu.purchaseToken, pu.originalJson, pu.signature)
                             (p?.onPurchased ?: lateHandler)?.invoke(purchase)
                         }
                         mine.isNotEmpty() -> p?.onPending?.invoke()
@@ -155,7 +155,7 @@ class CoinPackBilling(private val activity: Activity, private val packIds: List<
         client.queryPurchasesAsync(params) { result, purchases ->
             val list = if (result.responseCode != BillingClient.BillingResponseCode.OK) emptyList() else purchases
                 .filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-                .mapNotNull { pu -> pu.products.firstOrNull { it in packIds }?.let { CoinPurchase(it, pu.purchaseToken) } }
+                .mapNotNull { pu -> pu.products.firstOrNull { it in packIds }?.let { CoinPurchase(it, pu.purchaseToken, pu.originalJson, pu.signature) } }
             activity.runOnUiThread { onResult(list) }
         }
     }

@@ -517,7 +517,7 @@ private fun MainApp(
     // Google Play coin packs: the server checks the purchase with Google and adds the coins once; then it's consumed.
     suspend fun finishCoinPurchase(purchase: CoinPurchase, recovering: Boolean = false) {
         val packName = repository.storePacks().find { it.id == purchase.productId }?.name ?: "Coins"
-        when (val r = repository.verifyPlayPurchase(purchase.productId, purchase.purchaseToken)) {
+        when (val r = repository.verifyPlayPurchase(purchase)) {
             is PlayPurchaseResult.Credited -> {
                 coinStore.consume(purchase)
                 analytics.event(AnalyticsEvents.PURCHASE, mapOf("product_id" to purchase.productId, "coins" to r.coins.toString()))

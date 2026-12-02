@@ -1,5 +1,6 @@
 package com.funpixelnest.mgp.data
 
+import com.funpixelnest.mgp.billing.CoinPurchase
 import kotlinx.coroutines.flow.update
 import com.funpixelnest.mgp.domain.LevelRewards
 import com.funpixelnest.mgp.domain.AVATAR_COUNT
@@ -340,8 +341,8 @@ class FakePlatformRepository(
         PurchaseResult.Success(pack.totalCoins)
     }
 
-    override suspend fun verifyPlayPurchase(productId: String, purchaseToken: String): PlayPurchaseResult {
-        val pack = SampleCatalog.storePacks.find { it.id == productId } ?: return PlayPurchaseResult.Rejected("This pack isn't available.")
+    override suspend fun verifyPlayPurchase(purchase: CoinPurchase): PlayPurchaseResult {
+        val pack = SampleCatalog.storePacks.find { it.id == purchase.productId } ?: return PlayPurchaseResult.Rejected("This pack isn't available.")
         return mutex.walletLock {
             addTransaction(pack.totalCoins, 0, "Store: ${pack.name}")
             PlayPurchaseResult.Credited(pack.totalCoins, already = false)

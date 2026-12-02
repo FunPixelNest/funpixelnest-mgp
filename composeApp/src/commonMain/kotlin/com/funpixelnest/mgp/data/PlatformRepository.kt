@@ -1,5 +1,6 @@
 package com.funpixelnest.mgp.data
 
+import com.funpixelnest.mgp.billing.CoinPurchase
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.funpixelnest.mgp.domain.ChallengesState
 import com.funpixelnest.mgp.domain.ClaimResult
@@ -143,10 +144,10 @@ interface PlatformRepository {
     suspend fun purchasePack(packId: String): PurchaseResult
 
     /**
-     * A Google Play purchase of coin pack [productId] finished on this device: the server checks [purchaseToken]
-     * with Google Play and credits the pack once (asking again for the same token answers "already credited").
+     * A Google Play purchase finished on this device: the server checks Google Play's signature on it and credits
+     * the pack once (asking again for the same purchase answers "already credited").
      */
-    suspend fun verifyPlayPurchase(productId: String, purchaseToken: String): PlayPurchaseResult
+    suspend fun verifyPlayPurchase(purchase: CoinPurchase): PlayPurchaseResult
 
     // ---------------------------------------------------------------- inbox & push
 

@@ -139,8 +139,14 @@ interface PlatformRepository {
 
     fun storePacks(): List<StorePack>
 
-    /** Buys a coin pack. Payments aren't connected yet, so this is a demo grant. */
+    /** Demo builds only (no Google Play): grants a coin pack without payment. The live server refuses it. */
     suspend fun purchasePack(packId: String): PurchaseResult
+
+    /**
+     * A Google Play purchase of coin pack [productId] finished on this device: the server checks [purchaseToken]
+     * with Google Play and credits the pack once (asking again for the same token answers "already credited").
+     */
+    suspend fun verifyPlayPurchase(productId: String, purchaseToken: String): PlayPurchaseResult
 
     // ---------------------------------------------------------------- inbox & push
 
@@ -162,6 +168,18 @@ sealed interface BackendStatus {
 sealed interface PurchaseResult {
     data class Success(val coinsAdded: Long) : PurchaseResult
     data class Error(val message: String) : PurchaseResult
+}
+
+/** What the server said about a Google Play purchase. */
+sealed interface PlayPurchaseResult {
+    /** Credited: [coins] were added now, or earlier when [already] is true. The purchase can be consumed. */
+    data class Credited(val coins: Long, val already: Boolean) : PlayPurchaseResult
+    /** Google Play hasn't finished the payment yet (e.g. a slow payment method). Check again later. */
+    data object Pending : PlayPurchaseResult
+    /** Not a valid purchase for this player (never credited). */
+    data class Rejected(val message: String) : PlayPurchaseResult
+    /** The check couldn't run (offline, server busy). Keep the purchase and try again later. */
+    data class RetryLater(val message: String) : PlayPurchaseResult
 }
 
 sealed interface JoinResult {

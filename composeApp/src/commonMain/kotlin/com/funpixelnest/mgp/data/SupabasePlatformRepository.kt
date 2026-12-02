@@ -47,6 +47,9 @@ import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.exceptions.RestException
+import io.github.jan.supabase.functions.Functions
+import io.github.jan.supabase.functions.functions
+import io.ktor.client.statement.bodyAsText
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
@@ -82,6 +85,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.booleanOrNull
 
 /**
  * The real backend: Supabase (Postgres + Auth + Realtime).
@@ -114,6 +121,7 @@ class SupabasePlatformRepository(
         }
         install(Postgrest)
         install(Realtime)
+        install(Functions)
     }
 
     private val _status = MutableStateFlow<BackendStatus>(BackendStatus.Loading)
@@ -483,6 +491,41 @@ class SupabasePlatformRepository(
         PurchaseResult.Success(coins)
     } catch (e: Exception) {
         PurchaseResult.Error(friendlyMessage(e))
+    }
+
+    override suspend fun verifyPlayPurchase(productId: String, purchaseToken: String): PlayPurchaseResult = try {
+        val response = client.functions.invoke(
+            function = "verify-purchase",
+            body = buildJsonObject {
+                put("product_id", productId)
+                put("purchase_token", purchaseToken)
+            },
+        )
+        if (response.status.value == 202) {
+            PlayPurchaseResult.Pending
+        } else {
+            val answer = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+            walletWork { runCatching { refreshWallet() } }
+            PlayPurchaseResult.Credited(
+                coins = answer["coins"]?.jsonPrimitive?.longOrNull ?: 0L,
+                already = answer["already"]?.jsonPrimitive?.booleanOrNull ?: false,
+            )
+        }
+    } catch (e: RestException) {
+        val text = listOfNotNull(e.error, e.description, e.message).joinToString(" ")
+        when {
+            "PURCHASE_OTHER_PLAYER" in text -> PlayPurchaseResult.Rejected("This purchase belongs to another account.")
+            "PURCHASE_NOT_FOUND" in text || "PURCHASE_NOT_COMPLETED" in text || "BAD_REQUEST" in text ->
+                PlayPurchaseResult.Rejected("Google Play couldn't confirm this purchase, so no money was taken for coins.")
+            "PACK_NOT_FOUND" in text -> PlayPurchaseResult.Rejected("This pack isn't available.")
+            "NOT_AUTHENTICATED" in text -> PlayPurchaseResult.RetryLater("You're signed out. Please sign in again.")
+            else -> PlayPurchaseResult.RetryLater("We couldn't confirm your purchase yet. Your coins will be added automatically soon.")
+        }
+    } catch (e: Exception) {
+        PlayPurchaseResult.RetryLater(
+            if (e is HttpRequestException) "No internet connection. Your coins will be added as soon as you're back online."
+            else "We couldn't confirm your purchase yet. Your coins will be added automatically soon.",
+        )
     }
 
     // ---------------------------------------------------------------- inbox & push

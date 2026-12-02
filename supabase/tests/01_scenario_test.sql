@@ -442,6 +442,8 @@ end $$;
 do $$
 declare v jsonb; c bigint;
 begin
+  perform t.check((select value from public.app_settings where key = 'demo_purchases_enabled') = 'false', 'demo purchases off by default');
+  update public.app_settings set value = 'true' where key = 'demo_purchases_enabled';
   c := t.coins(t.uid(3));
   perform t.login(t.uid(3));
   perform t.check(public.purchase_pack_demo('coins_25k') = 25000, 'demo pack = 25000');
@@ -454,7 +456,6 @@ begin
   perform t.login(t.uid(3));
   perform t.expect_error($q$select public.purchase_pack_demo('coins_10k')$q$, 'PURCHASES_DISABLED', 'demo disabled');
   perform t.admin();
-  update public.app_settings set value = 'true' where key = 'demo_purchases_enabled';
 
   -- push tokens: register, then the same device signs in as someone else
   perform t.login(t.uid(3));

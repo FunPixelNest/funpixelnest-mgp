@@ -340,6 +340,14 @@ class FakePlatformRepository(
         PurchaseResult.Success(pack.totalCoins)
     }
 
+    override suspend fun verifyPlayPurchase(productId: String, purchaseToken: String): PlayPurchaseResult {
+        val pack = SampleCatalog.storePacks.find { it.id == productId } ?: return PlayPurchaseResult.Rejected("This pack isn't available.")
+        return mutex.walletLock {
+            addTransaction(pack.totalCoins, 0, "Store: ${pack.name}")
+            PlayPurchaseResult.Credited(pack.totalCoins, already = false)
+        }
+    }
+
     // ---------------------------------------------------------------- inbox
 
     private val _inbox = MutableStateFlow(

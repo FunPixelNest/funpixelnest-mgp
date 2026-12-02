@@ -32,5 +32,6 @@ object AnalyticsEvents {
     const val INTERSTITIAL_SHOWN = "interstitial_shown"
     const val REMOVE_ADS_PURCHASED = "remove_ads_purchased"
     const val COIN_PACK_TAPPED = "coin_pack_tapped" // pack_id
+    const val PURCHASE = "coin_pack_purchased"       // product_id, coins
     const val THEME_CHANGED = "theme_changed"       // dark
 }

@@ -37,13 +37,13 @@ object SampleCatalog {
     /** Category order on the Games tab. Games list their category by these names. */
     val categories: List<String> = listOf("Puzzle", "Cards & Casino", "Arcade", "Sports")
 
-    /** Same packs as the server seed (migration 004). Display prices only until billing is added. */
+    /** Same packs as the server seed (migration 004). Ids = Google Play product ids; Play's own localized price is shown when known. */
     val storePacks: List<StorePack> = listOf(
-        StorePack("coins_10k", "10K Coins", coins = 10_000, bonusCoins = 0, priceLabel = "₹89.00"),
-        StorePack("coins_25k", "25K Coins", coins = 25_000, bonusCoins = 0, priceLabel = "₹179.00"),
-        StorePack("coins_50k", "50K Coins", coins = 50_000, bonusCoins = 0, priceLabel = "₹349.00", tag = "Best value"),
-        StorePack("coins_100k", "100K Coins", coins = 100_000, bonusCoins = 0, priceLabel = "₹699.00"),
-        StorePack("coins_250k", "250K Coins", coins = 250_000, bonusCoins = 0, priceLabel = "₹1,599.00"),
+        StorePack("coins_10k", "10K Coins", coins = 10_000, bonusCoins = 0, priceLabel = "$0.99"),
+        StorePack("coins_25k", "25K Coins", coins = 25_000, bonusCoins = 0, priceLabel = "$1.99"),
+        StorePack("coins_50k", "50K Coins", coins = 50_000, bonusCoins = 0, priceLabel = "$3.99", tag = "Best value"),
+        StorePack("coins_100k", "100K Coins", coins = 100_000, bonusCoins = 0, priceLabel = "$7.99"),
+        StorePack("coins_250k", "250K Coins", coins = 250_000, bonusCoins = 0, priceLabel = "$17.99"),
     )
 
     /** Short rules shown under "How to play". */

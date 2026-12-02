@@ -23,7 +23,6 @@ import com.funpixelnest.mgp.analytics.Analytics
 import com.funpixelnest.mgp.ads.NoAds
 import com.funpixelnest.mgp.ads.AdService
 import com.funpixelnest.mgp.platform.LocalPrefs
-import com.funpixelnest.mgp.data.LivePlayers
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -85,6 +84,10 @@ import com.funpixelnest.mgp.data.BackendStatus
 import com.funpixelnest.mgp.data.JoinResult
 import com.funpixelnest.mgp.data.PlatformRepository
 import com.funpixelnest.mgp.data.PurchaseResult
+import com.funpixelnest.mgp.data.PlayPurchaseResult
+import com.funpixelnest.mgp.billing.CoinPurchase
+import com.funpixelnest.mgp.billing.CoinStore
+import com.funpixelnest.mgp.billing.NoCoinStore
 import com.funpixelnest.mgp.data.createPlatformRepository
 import com.funpixelnest.mgp.domain.ChallengeCategory
 import com.funpixelnest.mgp.domain.ClaimResult
@@ -170,6 +173,7 @@ fun App(
     ads: AdService = NoAds,
     analytics: Analytics = NoAnalytics,
     audio: UiAudio = NoAudio,
+    coinStore: CoinStore = NoCoinStore,
 ) {
     remember { AppSettings.loadTheme() }
     // UI sounds follow the Sound setting; the music follows the Music setting (and stops during games).
@@ -178,7 +182,6 @@ fun App(
     MgpTheme {
         val status by repository.status.collectAsState()
         // Live player counts on the game cards (random placeholder numbers until there are real players).
-        LaunchedEffect(repository) { LivePlayers.simulate(repository.games().map { it.id }) }
         val scope = rememberCoroutineScope()
         // Start-up: the first screen's loading bar follows the real work (backend, profile, game art).
         val startup = remember { StartupLoader() }
@@ -204,7 +207,7 @@ fun App(
                     SplashScreen(message = null, onRetry = null, progress = startup.progress, step = startup.label)
                 } else when (s) {
                     BackendStatus.SignedOut -> LoginScreen(repository)
-                    BackendStatus.Ready -> MainApp(repository, navigator, gameLauncher, settings, ads, analytics)
+                    BackendStatus.Ready -> MainApp(repository, navigator, gameLauncher, settings, ads, analytics, coinStore)
                     else -> SplashScreen(message = null, onRetry = null, progress = startup.progress, step = startup.label)
                 }
             }
@@ -235,6 +238,7 @@ private fun MainApp(
     settings: AppSettings,
     ads: AdService,
     analytics: Analytics,
+    coinStore: CoinStore,
 ) {
     val wallet by repository.wallet.collectAsState()
     val walletBusy by repository.walletBusy.collectAsState()
@@ -510,14 +514,51 @@ private fun MainApp(
 
     // ---------------------------------------------------------------- rewards & store actions
 
+    // Google Play coin packs: the server checks the purchase with Google and adds the coins once; then it's consumed.
+    suspend fun finishCoinPurchase(purchase: CoinPurchase, recovering: Boolean = false) {
+        val packName = repository.storePacks().find { it.id == purchase.productId }?.name ?: "Coins"
+        when (val r = repository.verifyPlayPurchase(purchase.productId, purchase.purchaseToken)) {
+            is PlayPurchaseResult.Credited -> {
+                coinStore.consume(purchase)
+                analytics.event(AnalyticsEvents.PURCHASE, mapOf("product_id" to purchase.productId, "coins" to r.coins.toString()))
+                if (!r.already || !recovering) navigator.show(Popup.Reward(packName, RewardGrant(r.coins), doublable = false))
+            }
+            PlayPurchaseResult.Pending -> if (!recovering) {
+                navigator.show(Popup.Message("Payment pending", "We'll add your coins as soon as Google Play confirms the payment."))
+            }
+            is PlayPurchaseResult.Rejected -> navigator.show(Popup.Message("Purchase not confirmed", r.message))
+            is PlayPurchaseResult.RetryLater -> if (!recovering) navigator.show(Popup.Message("Almost there", r.message))
+        }
+    }
+
+    // Purchases that finished while the app was closed or offline, or a pending payment completing later.
+    LaunchedEffect(coinStore, coinStore.available) {
+        if (coinStore === NoCoinStore) return@LaunchedEffect
+        coinStore.lateHandler = { purchase -> scope.launch { finishCoinPurchase(purchase, recovering = true) } }
+        coinStore.unfinished { list -> list.forEach { purchase -> scope.launch { finishCoinPurchase(purchase, recovering = true) } } }
+    }
+
     val economy = remember(repository) {
         EconomyActions(
             buyPack = { pack ->
-                scope.launch {
-                    when (val r = repository.purchasePack(pack.id)) {
-                        is PurchaseResult.Success -> navigator.show(Popup.Reward("${pack.name} (demo)", RewardGrant(r.coinsAdded)))
-                        is PurchaseResult.Error -> navigator.show(Popup.Message("Purchase failed", r.message))
+                if (coinStore === NoCoinStore) {
+                    // Demo / web builds: no Google Play (the live server refuses demo purchases).
+                    scope.launch {
+                        when (val r = repository.purchasePack(pack.id)) {
+                            is PurchaseResult.Success -> navigator.show(Popup.Reward("${pack.name} (demo)", RewardGrant(r.coinsAdded), doublable = false))
+                            is PurchaseResult.Error -> navigator.show(Popup.Message("Purchase failed", r.message))
+                        }
                     }
+                } else {
+                    coinStore.buy(
+                        packId = pack.id,
+                        accountId = repository.player.id,
+                        onPurchased = { purchase -> scope.launch { finishCoinPurchase(purchase) } },
+                        onPending = {
+                            navigator.show(Popup.Message("Payment pending", "We'll add your coins as soon as Google Play confirms the payment."))
+                        },
+                        onError = { message -> if (message != null) navigator.show(Popup.Message("Store", message)) },
+                    )
                 }
             },
             watchVideo = {
@@ -792,7 +833,11 @@ private fun MainApp(
                                     onSeeAll = { navigator.push(Screen.AllGames(it)) },
                                 )
                                 Tab.Rewards -> RewardsScreen(repository, economy, onViewChallenges = { navigator.selectTab(Tab.Challenges) })
-                                Tab.Store -> StoreScreen(repository, economy, removeAds = removeAdsState)
+                                Tab.Store -> StoreScreen(repository, economy, removeAds = removeAdsState, priceOf = { pack -> coinStore.price(pack.id) ?: if (coinStore === NoCoinStore) pack.priceLabel else "…" }, storeHint = when {
+                                    coinStore === NoCoinStore -> "Coin packs can be bought in the Android app from Google Play."
+                                    !coinStore.available -> "The store is connecting to Google Play…"
+                                    else -> null
+                                })
                             }
                         }
                     }

@@ -154,6 +154,8 @@ fun StoreScreen(
     actions: EconomyActions,
     modifier: Modifier = Modifier,
     removeAds: RemoveAdsState? = null,
+    priceOf: (StorePack) -> String = { it.priceLabel },
+    storeHint: String? = null,
 ) {
     val shop by repository.shop.collectAsState()
     val bonus by repository.dailyBonus.collectAsState()
@@ -180,12 +182,12 @@ fun StoreScreen(
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     repository.storePacks().withIndex().chunked(3).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { (index, pack) -> PackCard(pack, index, onBuy = { actions.buyPack(pack) }, modifier = Modifier.weight(1f)) }
+                            row.forEach { (index, pack) -> PackCard(pack, index, onBuy = { actions.buyPack(pack) }, modifier = Modifier.weight(1f), price = priceOf(pack)) }
                             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
-                Hint("Payments aren't connected yet, so buying is a free demo.", Modifier.fillMaxWidth().padding(bottom = 10.dp))
+                if (storeHint != null) Hint(storeHint, Modifier.fillMaxWidth().padding(bottom = 10.dp))
             }
         }
         item {
@@ -236,6 +238,7 @@ fun PackCard(
     modifier: Modifier = Modifier.width(108.dp),
     height: Dp = 200.dp,
     artSize: Dp = 78.dp,
+    price: String = pack.priceLabel,
 ) {
     val best = pack.tag != null
     Box(modifier) {
@@ -255,7 +258,7 @@ fun PackCard(
             Text("COINS", color = MgpColors.Navy, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { ArtImage(Art.pack(index), artSize) }
             GlossyButton(
-                pack.priceLabel,
+                price,
                 onBuy,
                 color = if (best) ButtonColor.Pink else ButtonColor.Blue,
                 height = 40.dp,

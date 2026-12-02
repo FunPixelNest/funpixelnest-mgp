@@ -1,5 +1,7 @@
 package com.funpixelnest.mgp
 
+import com.funpixelnest.mgp.billing.CoinPackBilling
+import com.funpixelnest.mgp.data.SampleCatalog
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
 
     /** AdMob (banner, interstitial, rewarded) with Liftoff, Unity Ads and Mintegral mediation. */
     private val ads by lazy { AdMobAds(this, analytics) }
+    private val coinStore by lazy { CoinPackBilling(this, SampleCatalog.storePacks.map { it.id }) }
 
     /** Background music + UI sounds of the app (not the games). */
     private val uiAudio by lazy { AndroidUiAudio(this) }
@@ -123,7 +126,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
 
-            App(repository = repository, navigator = navigator, gameLauncher = gameLauncher, ads = ads, analytics = analytics, audio = uiAudio)
+            App(repository = repository, navigator = navigator, gameLauncher = gameLauncher, ads = ads, analytics = analytics, audio = uiAudio, coinStore = coinStore)
         }
     }
 

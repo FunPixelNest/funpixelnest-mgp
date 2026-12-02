@@ -44,6 +44,8 @@ val firebaseConfigured = listOf("FIREBASE_PROJECT_ID", "FIREBASE_API_KEY", "FIRE
 
 // AdMob: real ids only for the store build (ADMOB_LIVE=true); otherwise Google's public test ids.
 val admobLive = configValue("ADMOB_LIVE") == "true"
+// ./gradlew :composeApp:bundleRelease -PforPlayBundle  → unsigned .aab for Play Console
+val forPlayBundle = project.hasProperty("forPlayBundle")
 fun admob(key: String, test: String) = if (admobLive) configValue(key, test) else test
 
 val backendConfigValues = linkedMapOf(
@@ -250,8 +252,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Until the Play Store upload key is set up, release test builds are signed with the debug key.
-            signingConfig = signingConfigs.getByName("debug")
+            // Test APKs are signed with the debug key. The Play Store bundle (-PforPlayBundle) is left unsigned and
+            // signed on the owner's computer with the upload key (its password never leaves that computer).
+            signingConfig = if (forPlayBundle) null else signingConfigs.getByName("debug")
             // Readable Crashlytics stack traces need the R8 mapping file, uploaded only when Firebase is configured.
             configure<CrashlyticsExtension> { mappingFileUploadEnabled = firebaseConfigured }
         }
@@ -260,7 +263,8 @@ android {
     // Play Store uploads use an app bundle (bundleRelease), which Google Play splits the same way.
     splits {
         abi {
-            isEnable = true
+            // Off for the Play bundle: Google Play makes the per-CPU downloads itself.
+            isEnable = !forPlayBundle
             reset()
             include("arm64-v8a", "armeabi-v7a")
             isUniversalApk = true

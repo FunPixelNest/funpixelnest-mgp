@@ -181,9 +181,8 @@ fun LoginScreen(repository: PlatformRepository) {
 
     fun available(method: LoginMethod) = method in repository.loginMethods
 
-    fun notSetUp(method: LoginMethod) {
-        error = "${method.label} sign-in isn't switched on yet. It works once it's set up in Supabase."
-    }
+    // Only the sign-in options switched on for this build (AUTH_METHODS) are shown.
+    val social = listOf(LoginMethod.GOOGLE, LoginMethod.APPLE).filter(::available)
 
     SkyBackground {
         Clouds(Modifier.align(Alignment.BottomCenter))
@@ -207,12 +206,12 @@ fun LoginScreen(repository: PlatformRepository) {
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp),
                 )
-                SocialButton("Continue with Google", Art.google) {
-                    if (available(LoginMethod.GOOGLE)) submit { repository.signInWithProvider(LoginMethod.GOOGLE) } else notSetUp(LoginMethod.GOOGLE)
+                if (available(LoginMethod.GOOGLE)) {
+                    SocialButton("Continue with Google", Art.google) { submit { repository.signInWithProvider(LoginMethod.GOOGLE) } }
                 }
-                Spacer(Modifier.height(12.dp))
-                SocialButton("Continue with Apple", Art.apple) {
-                    if (available(LoginMethod.APPLE)) submit { repository.signInWithProvider(LoginMethod.APPLE) } else notSetUp(LoginMethod.APPLE)
+                if (available(LoginMethod.GOOGLE) && available(LoginMethod.APPLE)) Spacer(Modifier.height(12.dp))
+                if (available(LoginMethod.APPLE)) {
+                    SocialButton("Continue with Apple", Art.apple) { submit { repository.signInWithProvider(LoginMethod.APPLE) } }
                 }
 
                 if (error != null) {
@@ -234,14 +233,15 @@ fun LoginScreen(repository: PlatformRepository) {
             GlossyButton(
                 "Play as guest",
                 onClick = {
-                    if (available(LoginMethod.GUEST)) submit { repository.signInAsGuest() } else notSetUp(LoginMethod.GUEST)
+                    submit { repository.signInAsGuest() }
                 },
                 color = ButtonColor.Green,
                 enabled = !busy,
                 modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
             )
             Text(
-                "Guest progress stays on this device. Sign in with Google or Apple to keep it safe.",
+                if (social.isEmpty()) "Guest progress stays on this device."
+                else "Guest progress stays on this device. Sign in with ${social.joinToString(" or ") { it.label }} to keep it safe.",
                 color = MgpColors.TextMuted,
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,

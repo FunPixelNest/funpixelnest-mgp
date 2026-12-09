@@ -220,8 +220,8 @@ android {
         applicationId = "com.funpixelnest.mgp"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.0.1"
         manifestPlaceholders["admobAppId"] = admob("ADMOB_APP_ID", "ca-app-pub-3940256099942544~3347511713")
         // Standard Firebase resources (only when Firebase is configured): Crashlytics uploads R8 mapping files for
         // this app id, and Firebase starts with the app.

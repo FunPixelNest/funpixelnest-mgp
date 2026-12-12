@@ -22,6 +22,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -64,6 +65,8 @@ fun PoolLeaderboardScreen(
     onPlayAgain: (Tournament) -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Called when the pool is finished and has this player's final rank and prize (for analytics). */
+    onFinalResult: (Tournament, rank: Int, prize: Long) -> Unit = { _, _, _ -> },
 ) {
     val flow = remember(poolId) { repository.observePool(poolId) }
     val pool by flow.collectAsState(initial = null)
@@ -80,6 +83,10 @@ fun PoolLeaderboardScreen(
     val waitingSeats = (tournament.poolSize - p.entries.size).coerceAtLeast(0)
     val stillPlaying = p.entries.count { !it.hasSubmitted }
     val myRow = rows.find { it.entry.playerId == me }
+    val finalRank = myRow?.entry?.finalRank
+    LaunchedEffect(done, finalRank) {
+        if (done && finalRank != null) onFinalResult(tournament, finalRank, myRow.entry.finalPrize ?: 0L)
+    }
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),

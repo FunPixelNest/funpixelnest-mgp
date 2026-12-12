@@ -40,6 +40,10 @@ class FirebaseAnalyticsService(context: Context) : Analytics {
         crashlytics?.setCustomKey("screen", name)
     }
 
+    override fun setUserProperty(name: String, value: String?) {
+        analytics?.setUserProperty(name, value?.take(36))
+    }
+
     override fun setUser(playerId: String?) {
         analytics?.setUserId(playerId)
         crashlytics?.setUserId(playerId ?: "")

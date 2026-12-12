@@ -19,6 +19,7 @@ import com.funpixelnest.mgp.ui.screens.RemoveAdsState
 import com.funpixelnest.mgp.domain.LevelRewards
 import com.funpixelnest.mgp.analytics.NoAnalytics
 import com.funpixelnest.mgp.analytics.AnalyticsEvents
+import com.funpixelnest.mgp.analytics.AnalyticsUserProps
 import com.funpixelnest.mgp.analytics.Analytics
 import com.funpixelnest.mgp.ads.NoAds
 import com.funpixelnest.mgp.ads.AdService
@@ -272,10 +273,24 @@ private fun MainApp(
         toast = message
     }
 
-    fun showClaim(result: ClaimResult, art: String? = null) {
+    /** Analytics for coins / gems a player received, by source (welcome, daily_bonus, chest, purchase…). */
+    fun trackEarned(source: String, reward: RewardGrant) {
+        if (reward.coins <= 0 && reward.gems <= 0) return
+        analytics.event(AnalyticsEvents.REWARD_CLAIMED, mapOf("source" to source, "coins" to reward.coins, "gems" to reward.gems))
+        if (reward.coins > 0) analytics.event(AnalyticsEvents.EARN_CURRENCY, mapOf("virtual_currency_name" to "coins", "value" to reward.coins, "source" to source))
+        if (reward.gems > 0) analytics.event(AnalyticsEvents.EARN_CURRENCY, mapOf("virtual_currency_name" to "gems", "value" to reward.gems, "source" to source))
+    }
+
+    fun showClaim(result: ClaimResult, art: String? = null, source: String = "reward") {
         when (result) {
-            is ClaimResult.Granted -> navigator.show(Popup.Reward(result.title, result.reward, art))
-            is ClaimResult.Failed -> navigator.show(Popup.Message("Oops", result.message))
+            is ClaimResult.Granted -> {
+                trackEarned(source, result.reward)
+                navigator.show(Popup.Reward(result.title, result.reward, art))
+            }
+            is ClaimResult.Failed -> {
+                analytics.event(AnalyticsEvents.REWARD_CLAIM_FAILED, mapOf("source" to source))
+                navigator.show(Popup.Message("Oops", result.message))
+            }
         }
     }
 
@@ -298,6 +313,7 @@ private fun MainApp(
         if (seen != null && level > seen) {
             val r = LevelRewards.between(seen, level)
             analytics.event(AnalyticsEvents.LEVEL_UP, mapOf("level" to level, "coins" to r.coins, "gems" to r.gems))
+            trackEarned("level_up", r)
             navigator.show(Popup.LevelUp(seen, level))
         }
     }
@@ -314,7 +330,37 @@ private fun MainApp(
         }
     }
     // Analytics: who is playing (also tags crash reports) and which page is open.
-    LaunchedEffect(repository.player.id) { analytics.setUser(repository.player.id) }
+    LaunchedEffect(repository.player.id) {
+        analytics.setUser(repository.player.id)
+        val method = repository.signedInWith?.id ?: "unknown"
+        analytics.setUserProperty(AnalyticsUserProps.LOGIN_METHOD, method)
+        analytics.event(AnalyticsEvents.LOGIN, mapOf("method" to method))
+    }
+    // Facts to split reports by: level, league, coin balance, ads removed.
+    val leagueState by repository.league.collectAsState()
+    LaunchedEffect(profile.levelInfo.level) { if (profile.xp > 0) analytics.setUserProperty(AnalyticsUserProps.LEVEL, profile.levelInfo.level.toString()) }
+    LaunchedEffect(leagueState.tier) { analytics.setUserProperty(AnalyticsUserProps.LEAGUE, leagueState.tier.id) }
+    LaunchedEffect(ads.adsRemoved) { if (ads !== NoAds) analytics.setUserProperty(AnalyticsUserProps.ADS_REMOVED, if (ads.adsRemoved) "yes" else "no") }
+    val coinsBucket = when {
+        wallet.coins <= 0 -> "0"
+        wallet.coins < 1_000 -> "<1k"
+        wallet.coins < 10_000 -> "1k-10k"
+        wallet.coins < 50_000 -> "10k-50k"
+        else -> "50k+"
+    }
+    LaunchedEffect(coinsBucket) { analytics.setUserProperty(AnalyticsUserProps.COINS_BALANCE, coinsBucket) }
+    // Settings the player changes (not the values at start-up).
+    var settingsSeen by remember { mutableStateOf<List<Boolean>?>(null) }
+    LaunchedEffect(settings.music, settings.sound, settings.vibration, settings.notifications, settings.darkMode) {
+        val now = listOf(settings.music, settings.sound, settings.vibration, settings.notifications, settings.darkMode)
+        val before = settingsSeen
+        settingsSeen = now
+        if (before != null) {
+            listOf("music", "sound", "vibration", "notifications", "dark_mode").forEachIndexed { i, name ->
+                if (before[i] != now[i]) analytics.event(AnalyticsEvents.SETTING_CHANGED, mapOf("setting" to name, "value" to if (now[i]) "on" else "off"))
+            }
+        }
+    }
     val screenName = when (val c = navigator.current) {
         null -> navigator.tab.name.lowercase()
         is Screen.GameDetail -> "game_detail"
@@ -360,6 +406,8 @@ private fun MainApp(
         repository.tournament(ticket.tournamentId)?.isDuel == true -> LaunchMode.DUEL
         else -> LaunchMode.TOURNAMENT
     }
+    fun modeName(ticket: MatchTicket) = modeFor(ticket).name.lowercase()
+    fun entryFee(ticket: MatchTicket) = if (ticket.isPractice) 0L else repository.tournament(ticket.tournamentId)?.entryFee ?: 0L
 
     /** After a match: practice → result screen; paid match → Game Over score board (Submit → leaderboard). */
     fun finishMatch(ticket: MatchTicket, result: GameResult?) {
@@ -383,11 +431,12 @@ private fun MainApp(
             }.isSuccess
             submitting = false
             if (ok) {
-                analytics.event(AnalyticsEvents.SCORE_SUBMITTED, mapOf("game_id" to screen.ticket.gameId, "score" to (screen.result?.score ?: 0L)))
+                analytics.event(AnalyticsEvents.SCORE_SUBMITTED, mapOf("game_id" to screen.ticket.gameId, "mode" to modeName(screen.ticket), "score" to (screen.result?.score ?: 0L)))
                 navigator.replace(Screen.PoolLeaderboard(screen.ticket.poolId))
                 // Interstitial between matches (Remote Config: on/off, every N games, min interval), over the leaderboard.
                 ads.showInterstitial()
             } else {
+                analytics.event(AnalyticsEvents.SCORE_SUBMIT_FAILED, mapOf("game_id" to screen.ticket.gameId))
                 submitError = "Couldn't send your score. Check your connection and tap Submit again."
             }
         }
@@ -406,6 +455,7 @@ private fun MainApp(
             AnalyticsEvents.MATCH_END,
             mapOf(
                 "game_id" to s.ticket.gameId,
+                "mode" to modeName(s.ticket),
                 "score" to (final?.score ?: 0L),
                 "duration_s" to ((final?.durationMillis ?: 0L) / 1000),
                 "ended_early" to (final == null || ENDED_EARLY_EVENT in final.eventLog),
@@ -420,6 +470,7 @@ private fun MainApp(
         s.paused = true
         s.confirmEnd = false
         s.pauseStarted = TimeSource.Monotonic.markNow()
+        analytics.event(AnalyticsEvents.MATCH_PAUSED, mapOf("game_id" to s.ticket.gameId, "mode" to modeName(s.ticket)))
         if (s.real) gameLauncher?.pause()
     }
 
@@ -433,6 +484,7 @@ private fun MainApp(
     fun endGameNow() {
         val s = session ?: return
         s.paused = false
+        analytics.event(AnalyticsEvents.MATCH_QUIT, mapOf("game_id" to s.ticket.gameId, "mode" to modeName(s.ticket)))
         if (s.real) gameLauncher?.forfeit() else gameEnded(s, null)
     }
 
@@ -441,7 +493,7 @@ private fun MainApp(
         val game = repository.game(ticket.gameId) ?: return
         analytics.event(
             AnalyticsEvents.MATCH_START,
-            mapOf("game_id" to ticket.gameId, "tournament_id" to ticket.tournamentId, "practice" to ticket.isPractice),
+            mapOf("game_id" to ticket.gameId, "tournament_id" to ticket.tournamentId, "mode" to modeName(ticket), "entry_fee" to entryFee(ticket)),
         )
         val launcher = gameLauncher
         if (launcher == null || !launcher.isAvailable(ticket.gameId)) {
@@ -470,22 +522,41 @@ private fun MainApp(
         }
     }
 
-    fun startPractice(gameId: String) = startMatch(MatchTicket.practice(gameId, Random.nextLong()))
+    fun startPractice(gameId: String) {
+        analytics.event(AnalyticsEvents.PRACTICE_START, mapOf("game_id" to gameId))
+        startMatch(MatchTicket.practice(gameId, Random.nextLong()))
+    }
 
     fun play(tournament: Tournament) {
         val game = repository.game(tournament.gameId) ?: return
         if (joining != null) return
         joining = game
+        val coinsBefore = wallet.coins
         scope.launch {
             val started = TimeSource.Monotonic.markNow()
             val result = repository.joinTournament(tournament.id)
             val shown = started.elapsedNow().inWholeMilliseconds
             if (shown < 1_400) delay(1_400 - shown)
             joining = null
+            val base = mapOf("game_id" to tournament.gameId, "tournament_id" to tournament.id, "entry_fee" to tournament.entryFee)
             when (result) {
-                is JoinResult.Joined -> startMatch(result.ticket)
-                JoinResult.InsufficientCoins -> navigator.show(Popup.NeedCoins)
-                is JoinResult.Error -> navigator.show(Popup.Message("Couldn't join", result.message))
+                is JoinResult.Joined -> {
+                    analytics.event(
+                        AnalyticsEvents.TOURNAMENT_JOINED,
+                        base + mapOf("pool_size" to tournament.poolSize, "mode" to tournament.mode.name.lowercase(), "coins_before" to coinsBefore),
+                    )
+                    analytics.event(AnalyticsEvents.SPEND_CURRENCY, mapOf("virtual_currency_name" to "coins", "value" to tournament.entryFee, "item_name" to tournament.gameId))
+                    startMatch(result.ticket)
+                }
+                JoinResult.InsufficientCoins -> {
+                    analytics.event(AnalyticsEvents.TOURNAMENT_JOIN_FAILED, base + ("reason" to "no_coins"))
+                    analytics.event(AnalyticsEvents.NEED_COINS, base + ("coins" to coinsBefore))
+                    navigator.show(Popup.NeedCoins)
+                }
+                is JoinResult.Error -> {
+                    analytics.event(AnalyticsEvents.TOURNAMENT_JOIN_FAILED, base + ("reason" to "error"))
+                    navigator.show(Popup.Message("Couldn't join", result.message))
+                }
             }
         }
     }
@@ -520,13 +591,19 @@ private fun MainApp(
         when (val r = repository.verifyPlayPurchase(purchase)) {
             is PlayPurchaseResult.Credited -> {
                 coinStore.consume(purchase)
-                analytics.event(AnalyticsEvents.PURCHASE, mapOf("product_id" to purchase.productId, "coins" to r.coins.toString()))
+                if (!r.already) {
+                    analytics.event(AnalyticsEvents.PURCHASE, mapOf("product_id" to purchase.productId, "coins" to r.coins))
+                    trackEarned("purchase", RewardGrant(r.coins))
+                }
                 if (!r.already || !recovering) navigator.show(Popup.Reward(packName, RewardGrant(r.coins), doublable = false))
             }
             PlayPurchaseResult.Pending -> if (!recovering) {
                 navigator.show(Popup.Message("Payment pending", "We'll add your coins as soon as Google Play confirms the payment."))
             }
-            is PlayPurchaseResult.Rejected -> navigator.show(Popup.Message("Purchase not confirmed", r.message))
+            is PlayPurchaseResult.Rejected -> {
+                analytics.event(AnalyticsEvents.PURCHASE_FAILED, mapOf("product_id" to purchase.productId, "reason" to "not_confirmed"))
+                navigator.show(Popup.Message("Purchase not confirmed", r.message))
+            }
             is PlayPurchaseResult.RetryLater -> if (!recovering) navigator.show(Popup.Message("Almost there", r.message))
         }
     }
@@ -541,6 +618,7 @@ private fun MainApp(
     val economy = remember(repository) {
         EconomyActions(
             buyPack = { pack ->
+                analytics.event(AnalyticsEvents.COIN_PACK_TAPPED, mapOf("pack_id" to pack.id, "price" to (coinStore.price(pack.id) ?: pack.priceLabel)))
                 if (coinStore === NoCoinStore) {
                     // Demo / web builds: no Google Play (the live server refuses demo purchases).
                     scope.launch {
@@ -555,9 +633,17 @@ private fun MainApp(
                         accountId = repository.player.id,
                         onPurchased = { purchase -> scope.launch { finishCoinPurchase(purchase) } },
                         onPending = {
+                            analytics.event(AnalyticsEvents.PURCHASE_PENDING, mapOf("product_id" to pack.id))
                             navigator.show(Popup.Message("Payment pending", "We'll add your coins as soon as Google Play confirms the payment."))
                         },
-                        onError = { message -> if (message != null) navigator.show(Popup.Message("Store", message)) },
+                        onError = { message ->
+                            if (message == null) {
+                                analytics.event(AnalyticsEvents.PURCHASE_CANCELLED, mapOf("product_id" to pack.id))
+                            } else {
+                                analytics.event(AnalyticsEvents.PURCHASE_FAILED, mapOf("product_id" to pack.id, "reason" to message.take(90)))
+                                navigator.show(Popup.Message("Store", message))
+                            }
+                        },
                     )
                 }
             },
@@ -571,18 +657,24 @@ private fun MainApp(
                             analytics.event(AnalyticsEvents.REWARDED_WATCHED, mapOf("placement" to "free_coins"))
                             scope.launch {
                                 val coins = repository.claimFreeCoins()
+                                if (coins > 0) trackEarned("free_coins", RewardGrant(coins))
                                 if (coins > 0) navigator.show(Popup.Reward("Free coins", RewardGrant(coins), doublable = false))
                                 else navigator.show(Popup.Message("No more videos", "You've watched all of today's videos. Come back tomorrow!"))
                             }
                         },
                         onUnavailable = {
+                            analytics.event(AnalyticsEvents.AD_UNAVAILABLE, mapOf("placement" to "free_coins"))
                             navigator.show(Popup.Message("No video right now", "There's no video to watch at the moment. Please try again in a minute."))
                         },
                     )
                 }
             },
-            invite = { navigator.push(Screen.ReferEarn) },
+            invite = {
+                analytics.event(AnalyticsEvents.INVITE_OPENED, mapOf("source" to "store"))
+                navigator.push(Screen.ReferEarn)
+            },
             removeAds = {
+                analytics.event(AnalyticsEvents.REMOVE_ADS_TAPPED)
                 ads.buyRemoveAds { message ->
                     if (message == null) {
                         navigator.show(Popup.Message("Ads removed", "Thank you! Banners and ads between games are now off. You can still watch videos for extra rewards."))
@@ -592,21 +684,25 @@ private fun MainApp(
                 }
             },
             restorePurchases = {
+                analytics.event(AnalyticsEvents.RESTORE_PURCHASES)
                 ads.restorePurchases()
                 toast = "Checking your purchases…"
             },
-            rate = { openUrl(STORE_URL) },
+            rate = {
+                analytics.event(AnalyticsEvents.RATE_TAPPED, mapOf("where" to "store"))
+                openUrl(STORE_URL)
+            },
             claimDaily = {
                 scope.launch {
                     navigator.dismiss(Popup.DailyBonus)
                     val result = repository.claimDailyBonus()
                     val epic = result is ClaimResult.Granted && result.title.contains("Epic")
-                    showClaim(result, art = if (epic) "epic" else null)
+                    showClaim(result, art = if (epic) "epic" else null, source = "daily_bonus")
                 }
             },
             spin = { navigator.show(Popup.LuckySpin) },
-            openChest = { id -> scope.launch { showClaim(repository.openChest(id), art = id) } },
-            claimChallenge = { c -> scope.launch { showClaim(repository.claimChallenge(c.id)) } },
+            openChest = { id -> scope.launch { showClaim(repository.openChest(id), art = id, source = "chest_$id") } },
+            claimChallenge = { c -> scope.launch { showClaim(repository.claimChallenge(c.id), source = "challenge") } },
         )
     }
 
@@ -676,14 +772,20 @@ private fun MainApp(
                                     game = game,
                                     tournaments = repository.tournamentsFor(game.id),
                                     onPlay = { play(it) },
-                                    onInfo = { navigator.show(Popup.HowToPlay(game.id)) },
+                                    onInfo = {
+                                        analytics.event(AnalyticsEvents.HOW_TO_PLAY, mapOf("game_id" to game.id, "where" to "game_detail"))
+                                        navigator.show(Popup.HowToPlay(game.id))
+                                    },
                                 )
                             }
                         }
                         is Screen.AllGames -> AllGamesScreen(
                             games = repository.games(),
                             initialCategory = current.category,
-                            onGameClick = { navigator.push(Screen.GameDetail(it.id)) },
+                            onGameClick = {
+                                analytics.event(AnalyticsEvents.GAME_SELECTED, mapOf("game_id" to it.id, "source" to "all_games"))
+                                navigator.push(Screen.GameDetail(it.id))
+                            },
                             onBack = { navigator.back() },
                         )
                         is Screen.PlayGame -> {
@@ -757,11 +859,27 @@ private fun MainApp(
                             poolId = current.poolId,
                             repository = repository,
                             onPlayAgain = { t ->
+                                analytics.event(AnalyticsEvents.PLAY_AGAIN, mapOf("game_id" to t.gameId, "source" to "leaderboard"))
                                 navigator.back()
                                 if (navigator.current !is Screen.GameDetail) navigator.push(Screen.GameDetail(t.gameId))
                                 play(t)
                             },
                             onExit = { navigator.back() },
+                            onFinalResult = { t, rank, prize ->
+                                // Once per pool on this device.
+                                val key = "result_logged_" + current.poolId
+                                if (LocalPrefs.get(key) == null) {
+                                    LocalPrefs.set(key, "1")
+                                    analytics.event(
+                                        AnalyticsEvents.TOURNAMENT_RESULT,
+                                        mapOf(
+                                            "game_id" to t.gameId, "tournament_id" to t.id, "mode" to t.mode.name.lowercase(),
+                                            "entry_fee" to t.entryFee, "rank" to rank, "prize" to prize, "won" to (prize > 0),
+                                        ),
+                                    )
+                                    if (prize > 0) trackEarned("tournament_prize", RewardGrant(prize))
+                                }
+                            },
                         )
                         is Screen.PracticeResult -> {
                             val game = repository.game(current.gameId)
@@ -770,10 +888,14 @@ private fun MainApp(
                                     game = game,
                                     result = current.result,
                                     onPlayAgain = {
+                                        analytics.event(AnalyticsEvents.PLAY_AGAIN, mapOf("game_id" to game.id, "source" to "practice_result"))
                                         navigator.back()
                                         startPractice(game.id)
                                     },
-                                    onPlayForCoins = { navigator.back() },
+                                    onPlayForCoins = {
+                                        analytics.event(AnalyticsEvents.PRACTICE_TO_TOURNAMENT, mapOf("game_id" to game.id))
+                                        navigator.back()
+                                    },
                                 )
                             }
                         }
@@ -803,7 +925,10 @@ private fun MainApp(
                             onCopy = { text, msg -> copy(text, msg) },
                             playerId = repository.player.id,
                         )
-                        Screen.ReferEarn -> ReferEarnScreen(onBack = { navigator.back() }, playerId = repository.player.id, onCopy = { t, m -> copy(t, m) })
+                        Screen.ReferEarn -> ReferEarnScreen(onBack = { navigator.back() }, playerId = repository.player.id, onCopy = { t, m ->
+                            analytics.event(AnalyticsEvents.REFERRAL_CODE_COPIED)
+                            copy(t, m)
+                        })
                         is Screen.Legal -> LegalScreen(current.privacy) { navigator.back() }
                         null -> HorizontalPager(
                             state = tabPager,
@@ -829,7 +954,10 @@ private fun MainApp(
                                 )
                                 Tab.Games -> GamesScreen(
                                     repository.games(),
-                                    onGameClick = { navigator.push(Screen.GameDetail(it.id)) },
+                                    onGameClick = {
+                                        analytics.event(AnalyticsEvents.GAME_SELECTED, mapOf("game_id" to it.id, "source" to "lobby"))
+                                        navigator.push(Screen.GameDetail(it.id))
+                                    },
                                     onSeeAll = { navigator.push(Screen.AllGames(it)) },
                                 )
                                 Tab.Rewards -> RewardsScreen(repository, economy, onViewChallenges = { navigator.selectTab(Tab.Challenges) })
@@ -865,14 +993,21 @@ private fun MainApp(
             onDarkMode = { settings.darkMode = it },
             onItem = { item ->
                 navigator.drawerOpen = false
+                analytics.event(AnalyticsEvents.MENU_ITEM, mapOf("item" to item.name.lowercase()))
                 when (item) {
                     MenuItem.Profile -> navigator.push(Screen.Profile)
                     MenuItem.Inbox -> navigator.push(Screen.Inbox)
                     MenuItem.Settings -> navigator.push(Screen.Settings)
                     MenuItem.Help -> navigator.push(Screen.HelpCenter)
                     MenuItem.Support -> navigator.push(Screen.Support)
-                    MenuItem.Refer -> navigator.push(Screen.ReferEarn)
-                    MenuItem.Rate -> openUrl(STORE_URL)
+                    MenuItem.Refer -> {
+                        analytics.event(AnalyticsEvents.INVITE_OPENED, mapOf("source" to "menu"))
+                        navigator.push(Screen.ReferEarn)
+                    }
+                    MenuItem.Rate -> {
+                        analytics.event(AnalyticsEvents.RATE_TAPPED, mapOf("where" to "menu"))
+                        openUrl(STORE_URL)
+                    }
                     MenuItem.Follow -> openUrl(WEBSITE_URL)
                     MenuItem.Terms -> openUrl(TERMS_URL)
                     MenuItem.Privacy -> openUrl(PRIVACY_URL)
@@ -900,7 +1035,10 @@ private fun MainApp(
                     settings = settings,
                     onResume = { resumeGame() },
                     onEndNow = { s.confirmEnd = true },
-                    onHowToPlay = { navigator.show(Popup.HowToPlay(s.game.id)) },
+                    onHowToPlay = {
+                        analytics.event(AnalyticsEvents.HOW_TO_PLAY, mapOf("game_id" to s.game.id, "where" to "pause"))
+                        navigator.show(Popup.HowToPlay(s.game.id))
+                    },
                 )
             }
         }
@@ -910,13 +1048,30 @@ private fun MainApp(
             repository = repository,
             actions = PopupActions(
                 dismiss = { navigator.dismiss(it) },
-                ackWelcome = { scope.launch { repository.acknowledgeWelcome() } },
+                ackWelcome = {
+                    analytics.event(AnalyticsEvents.SIGN_UP, mapOf("method" to (repository.signedInWith?.id ?: "unknown")))
+                    trackEarned("welcome", RewardGrant(profile.welcomeCoins))
+                    scope.launch { repository.acknowledgeWelcome() }
+                },
                 claimDaily = economy.claimDaily,
-                spin = { repository.spinWheel() },
+                spin = {
+                    repository.spinWheel().also { r ->
+                        r.onSuccess { trackEarned("lucky_spin", it.reward) }
+                        r.onFailure { analytics.event(AnalyticsEvents.REWARD_CLAIM_FAILED, mapOf("source" to "lucky_spin")) }
+                    }
+                },
                 rename = { name -> repository.setDisplayName(name) },
-                logout = { scope.launch { repository.signOut() } },
-                deleteAccount = { repository.deleteAccount() },
-                openStore = { navigator.selectTab(Tab.Store) },
+                logout = {
+                    analytics.event(AnalyticsEvents.LOGOUT)
+                    scope.launch { repository.signOut() }
+                },
+                deleteAccount = {
+                    repository.deleteAccount().also { err -> if (err == null) analytics.event(AnalyticsEvents.ACCOUNT_DELETED) }
+                },
+                openStore = {
+                    analytics.event(AnalyticsEvents.NEED_COINS_TO_STORE)
+                    navigator.selectTab(Tab.Store)
+                },
                 doubleEnabled = ads.doubleEnabled,
                 doubleReward = { source, rewards, onDone ->
                     ads.showRewarded(
@@ -928,6 +1083,7 @@ private fun MainApp(
                                 if (ok) {
                                     val sum = rewards.fold(RewardGrant()) { a, r -> RewardGrant(a.coins + r.coins, a.gems + r.gems) }
                                     analytics.event(AnalyticsEvents.REWARD_DOUBLED, mapOf("source" to source, "coins" to sum.coins, "gems" to sum.gems))
+                                    trackEarned("double_$source", sum)
                                 } else {
                                     toast = "Couldn't double this reward."
                                 }
@@ -935,6 +1091,7 @@ private fun MainApp(
                             }
                         },
                         onUnavailable = {
+                            analytics.event(AnalyticsEvents.AD_UNAVAILABLE, mapOf("placement" to "double_$source"))
                             toast = "No video right now. Please try again in a minute."
                             onDone(false)
                         },

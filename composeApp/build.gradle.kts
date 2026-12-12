@@ -183,6 +183,9 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
+            // Play services (AdMob, Billing, Firebase) still pull androidx.fragment 1.1.0, which Google Play
+            // reports as outdated; use the current release instead.
+            implementation("androidx.fragment:fragment:1.9.1")
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.ktor.client.okhttp)
             implementation(project.dependencies.platform(libs.firebase.bom))
@@ -220,8 +223,8 @@ android {
         applicationId = "com.funpixelnest.mgp"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 10
-        versionName = "1.0.1"
+        versionCode = 11
+        versionName = "1.0.2"
         manifestPlaceholders["admobAppId"] = admob("ADMOB_APP_ID", "ca-app-pub-3940256099942544~3347511713")
         // Standard Firebase resources (only when Firebase is configured): Crashlytics uploads R8 mapping files for
         // this app id, and Firebase starts with the app.

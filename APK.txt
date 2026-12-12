@@ -1,0 +1,1 @@
+Debug APK (151M) is too big for a branch: download the android-debug-apk artifact of run 48954753097 (https://github.com/FunPixelNest/funpixelnest-mgp/actions/runs/48954753097).

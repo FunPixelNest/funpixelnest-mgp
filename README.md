@@ -83,7 +83,7 @@ iOS additionally needs a Mac with Xcode 16+.
 |---|---|
 | Android | Run **composeApp** in Android Studio, or `./gradlew :composeApp:assembleDebug` |
 | Web | `./gradlew :composeApp:wasmJsBrowserDevelopmentRun` |
-| iOS (Mac) | `brew install xcodegen && cd iosApp && xcodegen generate && open iosApp.xcodeproj` |
+| iOS (Mac) | double-click `tools/ios/Open in Xcode.command` (or `brew install xcodegen && cd iosApp && xcodegen generate && open iosApp.xcodeproj`; Team ID in `iosApp/Config/Local.xcconfig`) |
 | Tests | `./gradlew :composeApp:testDebugUnitTest` (app) · `supabase/tests/run_tests.sh` (backend) |
 
 CI builds Android, Web and the iOS framework on every push. The latest web build and debug APK are

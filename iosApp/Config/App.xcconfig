@@ -1,0 +1,4 @@
+// Shared build settings for the iOS app.
+// Your Apple Team ID lives in Local.xcconfig next to this file (kept out of git), e.g.
+//   DEVELOPMENT_TEAM = ABCDE12345
+#include? "Local.xcconfig"

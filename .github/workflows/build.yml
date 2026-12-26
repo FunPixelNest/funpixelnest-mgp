@@ -114,6 +114,18 @@ jobs:
       - name: iOS framework (simulator)
         run: set -o pipefail; ./gradlew --console=plain :composeApp:linkDebugFrameworkIosSimulatorArm64 2>&1 | tee -a ci.log
 
+      # The whole iPhone app (Swift shell + Kotlin framework), for the simulator and unsigned,
+      # so the Xcode project is checked on every push.
+      - name: iOS app (Xcode, simulator)
+        run: |
+          set -o pipefail
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cd iosApp && xcodegen generate 2>&1 | tee -a ../ci.log
+          xcodebuild -project iosApp.xcodeproj -scheme iosApp -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee -a ../ci.log | grep -E "error:|warning: .*ComposeApp|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" ../ci.log
+
       - name: Save failure log
         if: failure() && github.event_name == 'push'
         run: |

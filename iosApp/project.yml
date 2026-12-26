@@ -1,15 +1,18 @@
-# XcodeGen spec for the iOS host app.
-# Generate the Xcode project on a Mac:  brew install xcodegen && cd iosApp && xcodegen generate
+# XcodeGen spec for the iOS host app (Arcade Clash).
+# On the Mac, run ~/Desktop/ArcadeClash-iOS/"Open in Xcode.command" (or: brew install xcodegen && cd iosApp && xcodegen generate).
+# Your Apple Team ID goes in iosApp/Config/Local.xcconfig (not in git): DEVELOPMENT_TEAM = ABCDE12345
 name: iosApp
 options:
   bundleIdPrefix: com.funpixelnest
   deploymentTarget:
     iOS: "15.0"
+configFiles:
+  Debug: Config/App.xcconfig
+  Release: Config/App.xcconfig
 settings:
   base:
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0.2"
     CURRENT_PROJECT_VERSION: "1"
-    DEVELOPMENT_TEAM: ""   # set your Apple team ID here (or in Xcode → Signing)
 targets:
   iosApp:
     type: application
@@ -19,17 +22,28 @@ targets:
     info:
       path: iosApp/Info.plist
       properties:
-        CFBundleDisplayName: FunPixelNest MGP
-        UILaunchScreen: {}
+        CFBundleDisplayName: Arcade Clash
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         CADisableMinimumFrameDurationOnPhone: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        # Google / Apple / Facebook sign-in returns to funpixelnest://login
+        UIRequiresFullScreen: true
+        UIStatusBarStyle: UIStatusBarStyleDefault
+        # The app uses only standard HTTPS: no export-compliance questions on each upload.
+        ITSAppUsesNonExemptEncryption: false
+        # Google / Apple sign-in returns to funpixelnest://login
         CFBundleURLTypes:
           - CFBundleURLName: com.funpixelnest.mgp.login
             CFBundleURLSchemes: [funpixelnest]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.funpixelnest.mgp
+        PRODUCT_NAME: ArcadeClash
+        TARGETED_DEVICE_FAMILY: "1"   # iPhone only for now
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         FRAMEWORK_SEARCH_PATHS:
           - "$(SRCROOT)/../composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
@@ -44,6 +58,14 @@ targets:
           if [ "YES" = "$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED" ]; then
             echo "Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \"YES\""
             exit 0
+          fi
+          # Xcode does not pass your shell's Java: use JDK 17+ (Android Studio's bundled one works).
+          if [ -z "$JAVA_HOME" ]; then
+            if [ -d "/Applications/Android Studio.app/Contents/jbr/Contents/Home" ]; then
+              export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+            else
+              export JAVA_HOME="$(/usr/libexec/java_home -v 17+ 2>/dev/null)"
+            fi
           fi
           cd "$SRCROOT/.."
           ./gradlew :composeApp:embedAndSignAppleFrameworkForXcode
